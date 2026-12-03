@@ -2,6 +2,13 @@
 
 Published history is preserved below. See [release notes](RELEASE_NOTES.md) for the current summary and [release checklist](https://github.com/angular-bootstrap/ngbootstrap/blob/main/RELEASE_PLAN.md) for maintainer verification.
 
+## 2.8.0
+
+- Add the standalone Angular Scheduler with day, week, month, multi-week, timeline, agenda, year and custom views.
+- Bind local or remote appointments, group by resource, configure view templates and persist edits through application-owned handlers.
+- Support timezone-aware recurrence, occurrence and series editing, keyboard navigation and optional paginated PDF agenda export.
+- Existing components retain their public APIs and Angular 21/22 peers. Applications opt into editing, PDF generation and persistence.
+
 ## 2.7.1 - 2026-11-10
 
 - Correct Typeahead virtual option positions and active-descendant identity; use application-scoped IDs for SSR/hydration.

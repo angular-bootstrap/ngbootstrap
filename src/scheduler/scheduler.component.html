@@ -1,0 +1,208 @@
+<section (keydown)="transformKeydown($event)" class="scheduler" [attr.aria-label]="label" [attr.aria-busy]="loading()">
+  @if(showToolbar){<div class="scheduler-toolbar">
+    @if (toolbarTemplate; as toolbar) {
+      <ng-container [ngTemplateOutlet]="toolbar" [ngTemplateOutletContext]="toolbarContext" />
+    } @else {
+    @if(mutationHandler && createEvent && editMode === 'dialog'){<button type="button" (click)="newEvent()">{{message('New appointment')}}</button>}
+    <div class="scheduler-navigation" role="group" [attr.aria-label]="message('Date navigation')">
+      <button type="button" (click)="navigate(-1)" [attr.aria-label]="message('Previous date range')">‹</button>
+      <button type="button" (click)="today()" [disabled]="!ready()">{{message('Today')}}</button>
+      <button type="button" (click)="navigate(1)" [attr.aria-label]="message('Next date range')">›</button>
+    </div>
+    <label>{{message('Date')}} <input type="date" [value]="displayedDate" (change)="chooseDate($any($event.target).value)"></label>
+    <div class="scheduler-view-switcher" role="group" [attr.aria-label]="message('Schedule view')">
+      @for(option of configuredViews; track option.type){<button type="button" [attr.aria-pressed]="option.type === displayedView" (click)="chooseView(option.type)">{{viewLabel(option)}}</button>}
+    </div>
+    <span class="scheduler-zone">{{ timeZone }}</span>
+    }
+  </div>
+  }
+  @if(editError() && !previewEvent()){<p class="scheduler-error" role="alert">{{message(editError())}}</p>}
+  @if (error()) {
+    <div role="alert" class="scheduler-error">{{message(error())}}
+      @if (dataSource) { <button type="button" (click)="refresh()">{{message('Retry')}}</button> }
+    </div>
+  } @else if (loading()) { <p role="status" class="scheduler-status">{{message('Loading schedule…')}}</p> }
+  @else if(displayedView === 'year' && range) {
+    <ngb-scheduler-year [range]="range" [date]="displayedDate" [events]="loadedEvents" [locale]="locale"
+      [weekStartsOn]="settings.weekStartsOn" [canOpen]="hasDayView" (openDate)="openCalendarDay($event)" />
+  }
+  @else if(grouping){
+    <p class="scheduler-status" role="status">{{resourceLanes().length}} resource combinations</p>
+    <div class="scheduler-resource-lanes" [class.scheduler-resource-horizontal]="grouping.orientation === 'horizontal' && !isTimeline">
+      @for(lane of resourceLanes().slice(resourcePage()*4,resourcePage()*4+4); track lane.key){
+        <section [attr.data-lane-key]="lane.key" [class.scheduler-drop-lane]="dropLaneKey() === lane.key" class="scheduler-resource-lane" [attr.aria-label]="lane.label">
+          <h3 class="scheduler-resource-heading" tabindex="-1">@if(resourceTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:lane.label,assignments:lane.assignments}" />} @else {@for(part of lane.labels; track $index){<span><i aria-hidden="true" [style.background-color]="part.color"></i>{{part.dimension}}: {{part.label}}</span>}}</h3>
+          <ngb-scheduler [messages]="messages" [date]="displayedDate" [view]="displayedView" [views]="configuredViews" [customView]="customView" [customViewTemplate]="customViewTemplate" [showToolbar]="false"
+            [eventTemplate]="eventTemplate" [slotTemplate]="slotTemplate" [headerTemplate]="headerTemplate" [resourceTemplate]="resourceTemplate" [emptyTemplate]="emptyTemplate"
+            [events]="lane.events" [timeZone]="timeZone" [locale]="locale" [label]="lane.label"
+            [weekStartsOn]="settings.weekStartsOn" [multiDayCount]="settings.multiDayCount" [multiWeekCount]="settings.multiWeekCount!" [workDays]="settings.workDays"
+            [hiddenDays]="settings.hiddenDays || []" [scrollTime]="settings.scrollTime"
+            [startHour]="startHour" [endHour]="endHour" [slotMinutes]="slotMinutes"
+            [startTime]="settings.startTime" [endTime]="settings.endTime" [slotDuration]="settings.slotDuration" [slotDivisions]="settings.slotDivisions"
+            [pixelsPerMinute]="settings.pixelsPerMinute" [showAllDay]="settings.showAllDay" [selectionMode]="selectionMode"
+            [showCurrentTime]="settings.showCurrentTime" [highlightOngoingEvents]="settings.highlightOngoingEvents || false"
+            [showBusinessHours]="settings.showBusinessHours || false" [businessStartTime]="settings.businessStartTime || '09:00'" [businessEndTime]="settings.businessEndTime || '17:00'" [businessDays]="settings.businessDays || []"
+            [maxEventColumns]="settings.maxEventColumns || 3" [maxAllDayRows]="settings.maxAllDayRows || 3"
+            (eventActivate)="activateEvent($event)" (slotSelect)="resourceSlot($event,lane)" (slotRangeSelect)="resourceRange($event,lane)" />
+        </section>
+      } @empty {<p class="scheduler-status">@if(emptyTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:displayedView,reason:'resources'}" />} @else {No resource items. Add resources to display lanes.}</p>}
+    </div>
+    @if(resourceLanes().length>4){<div class="scheduler-overflow-controls" [attr.aria-label]="message('Resource pages')">
+      <button type="button" [disabled]="resourcePage() === 0" (click)="resourcePageChange(-1)">{{message('Previous resources')}}</button>
+      <span role="status">Resource page {{resourcePage()+1}} of {{resourcePageCount}}</span>
+      <button type="button" [disabled]="(resourcePage()+1)*4 >= resourceLanes().length" (click)="resourcePageChange(1)">{{message('Next resources')}}</button>
+    </div>}
+  }
+  @else if(displayedView === 'custom') {
+    @if(customContext; as context) {
+      <ng-container [ngTemplateOutlet]="customViewTemplate ?? null" [ngTemplateOutletContext]="context" />
+    }
+  }
+  @else if(isTimeline && range) {
+    <p role="status" class="scheduler-status">{{ range.start }} – {{ range.end }} (end exclusive)</p>
+    <ngb-scheduler-timeline [eventTemplate]="eventTemplate" [emptyTemplate]="emptyTemplate" [range]="range" [events]="loadedEvents" [hidden]="settings.hiddenDays || []"
+      [locale]="locale" [ongoing]="ongoingIds()" (activate)="activateEvent($event)" />
+  }
+  @else {
+    @if(settings.showBusinessHours && displayedView !== 'agenda' && !isWeekCalendar){<p class="scheduler-status">Shaded areas are outside business hours: {{settings.businessStartTime}}–{{settings.businessEndTime}}, weekdays {{settings.businessDays?.join(', ')}} (0 = Sunday). Shading does not prevent selection or booking.</p>}
+    <p class="scheduler-status" role="status">{{ range?.start }} – {{ days()[days().length - 1]?.date }}</p>
+    @if(emptyTemplate && days().length && noVisibleEvents() && displayedView !== 'agenda') {
+      <div role="status" class="scheduler-status"><ng-container [ngTemplateOutlet]="emptyTemplate" [ngTemplateOutletContext]="{$implicit:displayedView,reason:'events'}" /></div>
+    }
+    @if(days().length === 0){<p class="scheduler-status" role="status">@if(emptyTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:displayedView,reason:'days'}" />} @else {No visible days in this range. Change the date or hidden-day settings.}</p>}
+    @else if(isWeekCalendar) {
+      <div class="scheduler-month" [attr.aria-label]="displayedView === 'month' ? 'Monthly calendar' : 'Multi-week calendar'">
+        @for (week of calendarWeeks(); track week.days[0].date) {
+          <div class="scheduler-month-week" [style.min-width.rem]="week.days.length * 5.5" [style.grid-template-columns]="'repeat(' + week.days.length + ', minmax(5rem, 1fr))'">
+            @for (day of week.days; track day.date; let column = $index) {
+              <div class="scheduler-month-date" [style.grid-column]="column + 1">
+                @if (hasDayView) { <button type="button" [attr.aria-label]="'Open ' + day.label" (click)="openCalendarDay(day.date)">@if(headerTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:day.date,label:day.label}" />} @else {{{day.label}}}</button> }
+                @else { <strong>@if(headerTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:day.date,label:day.label}" />} @else {{{day.label}}}</strong> }
+              </div>
+              @if (day.overflow.length) {
+                <button type="button" class="scheduler-month-more" [style.grid-column]="column + 1" [attr.aria-expanded]="overflowDate() === day.date" [attr.aria-label]="day.label + ', ' + day.overflow.length + ' more events'" (click)="openOverflow(day.date,$event.currentTarget)">+{{day.overflow.length}} more</button>
+              }
+            }
+            @for (span of week.spans; track span.event.id + ':' + span.startColumn) {
+              <button type="button" class="scheduler-event scheduler-month-event" [style.grid-column]="(span.startColumn + 1) + ' / span ' + span.columnSpan" [style.grid-row]="span.row + 2" [attr.data-event-id]="span.event.id" [class.scheduler-ongoing]="ongoingIds().has(span.event.id)" (click)="activateEvent(span.event)">@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:span.event,view:displayedView}" />} @else {{{span.event.title}}} @if(ongoingIds().has(span.event.id)){<span>{{message('In progress')}}</span>}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+    @else if(displayedView === 'agenda') {
+      @for(day of days(); track day.date) {
+        <section class="scheduler-date" [attr.aria-label]="day.label"><h3>@if(headerTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:day.date,label:day.label}" />} @else {{{day.label}}}</h3>
+          <ul class="scheduler-events">@for(event of day.events; track event.id){<li><button type="button" class="scheduler-event" [attr.data-event-id]="event.id" [class.scheduler-ongoing]="ongoingIds().has(event.id)" (click)="activateEvent(event)">@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:event,view:displayedView}" />} @else {<strong>{{event.title}}</strong>}@if(ongoingIds().has(event.id)){<span class="scheduler-ongoing-label">{{message('In progress')}}</span>}<span>{{eventTime(event)}}</span></button></li>} @empty{<li>@if(emptyTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:displayedView,reason:'events',date:day.date}" />} @else {No events}</li>}</ul>
+        </section>
+      }
+    } @else {
+      <div class="scheduler-viewport" tabindex="0" [attr.aria-label]="message('Scrollable schedule')">
+        <div class="scheduler-time-grid" [style.grid-template-columns]="'80px repeat(' + days().length + ', minmax(' + dayMinWidth + 'px, 1fr))'">
+          <div class="scheduler-corner"></div>
+          @for(day of days(); track day.date){<h3 class="scheduler-day-header">@if(headerTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:day.date,label:day.label}" />} @else {{{day.label}}}</h3>}
+          @if(settings.showAllDay){
+            <div class="scheduler-gutter scheduler-all-day-label">{{message('All day')}}</div>
+            <div class="scheduler-all-day" [style.grid-template-columns]="'repeat(' + days().length + ', minmax(0, 1fr))'" [attr.aria-label]="message('All-day events')">
+              @for(span of allDaySpans(); track span.event.id + ':' + span.startColumn){
+                <button type="button" class="scheduler-event scheduler-all-day-span" [class.scheduler-transformable]="canDragTransform" (pointerdown)="eventPointerDown($event,span.event)" (pointermove)="eventPointerMove($event)" (pointerup)="eventPointerUp($event)" (pointercancel)="eventPointerCancel()" (lostpointercapture)="eventPointerCancel()" [attr.data-event-id]="span.event.id" [class.scheduler-ongoing]="ongoingIds().has(span.event.id)" [style.grid-column]="(span.startColumn + 1) + ' / span ' + span.columnSpan" [style.grid-row]="span.row + 1"
+                  [attr.aria-label]="span.event.title + ', all day, ' + span.event.start + ' to ' + span.event.end + ' exclusive' + (ongoingIds().has(span.event.id) ? ', In progress' : '')" (click)="activateEvent(span.event)">
+                  @if(canDragTransform){<span class="scheduler-resize-handle scheduler-resize-start scheduler-all-day-start" aria-hidden="true"></span><span class="scheduler-resize-handle scheduler-all-day-end" aria-hidden="true"></span>}
+                  @if(span.continuesBefore){<span aria-hidden="true">‹</span>}@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:span.event,view:displayedView}" />} @else {<strong>{{span.event.title}}</strong>}@if(ongoingIds().has(span.event.id)){<span class="scheduler-ongoing-label">{{message('In progress')}}</span>}@if(span.continuesAfter){<span aria-hidden="true">›</span>}
+                </button>
+              }
+              @for(span of draftAllDaySpans; track span.startColumn){
+                <div class="scheduler-all-day-draft" aria-hidden="true" [style.grid-column]="(span.startColumn+1)+' / span '+span.columnSpan">Proposed · {{span.event.title}}</div>
+              }
+            </div>
+          }
+          <div class="scheduler-gutter scheduler-axis" [style.height.px]="gridHeight">
+            @for(time of slots; track time; let i = $index){<span [style.top.px]="axis.slots[i].top">{{time}}</span>}
+          </div>
+          @for(day of days(); track day.date){
+            <section class="scheduler-time-column" [style.height.px]="gridHeight" [attr.aria-label]="day.label" [attr.data-date]="day.date">
+              @for(region of day.nonBusiness; track $index){<div class="scheduler-non-business" aria-hidden="true" [style.top.px]="region.top * settings.pixelsPerMinute" [style.height.px]="region.height * settings.pixelsPerMinute"></div>}
+              <div class="scheduler-slots">@for(time of slots; track time; let i = $index){
+                <button [attr.tabindex]="slotTabIndex(day.date,time)" (focus)="focusKey.set(slotFocusKey(day.date,time))" class="scheduler-slot" [class.scheduler-slot-minor]="!axis.slots[i].major" type="button" [style.height.px]="axis.slots[i].height" [style.top.px]="axis.slots[i].top" [attr.aria-label]="day.label + ' at ' + time + ' ' + timeZone" [class.scheduler-range-slot]="selectionMode === 'range'" [attr.aria-pressed]="slotPressed(day.date,time)" (click)="slotClick($event,day.date,time)" (keydown)="slotKeydown($event,day.date,time)" (pointerdown)="slotPointerDown($event,day.date,time)" (pointermove)="slotPointerMove($event)" (pointerup)="slotPointerUp($event)" (pointercancel)="cancelDrag()" (lostpointercapture)="cancelDrag()">@if(slotTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:{date:day.date,time:time,timeZone:timeZone},selected:slotPressed(day.date,time)}" />}</button>
+              }</div>
+              @for(item of day.timed; track item.event.id){
+                <button type="button" class="scheduler-event scheduler-positioned-event" [attr.data-event-id]="item.event.id" [class.scheduler-transform-original]="transformDraft()?.original?.id === item.event.id" [class.scheduler-transformable]="canDragTransform" (pointerdown)="eventPointerDown($event,item.event)" (pointermove)="eventPointerMove($event)" (pointerup)="eventPointerUp($event)" (pointercancel)="eventPointerCancel()" (lostpointercapture)="eventPointerCancel()" [attr.tabindex]="focusKey() === eventFocusKey(day.date,item.event.id) ? 0 : -1" (focus)="focusKey.set(eventFocusKey(day.date,item.event.id))" (keydown)="eventKeydown($event,day.date,item.top)" [class.scheduler-ongoing]="ongoingIds().has(item.event.id)" [style.top.px]="item.top * settings.pixelsPerMinute" [style.height.px]="item.height * settings.pixelsPerMinute" [style.inset-inline-start.%]="item.column * 100 / item.columns" [style.width.%]="100 / item.columns" [attr.aria-label]="item.event.title + ', ' + eventTime(item.event) + (ongoingIds().has(item.event.id) ? ', In progress' : '')" [title]="item.event.title + ' · ' + eventTime(item.event)" (click)="activateEvent(item.event)">
+                  @if(canDragTransform){<span class="scheduler-resize-handle scheduler-resize-start" aria-hidden="true"></span><span class="scheduler-resize-handle scheduler-resize-end" aria-hidden="true"></span>}@if(item.continuesBefore){<span aria-hidden="true">↑</span>}@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:item.event,view:displayedView}" />} @else {<strong>{{item.event.title}}</strong>}@if(ongoingIds().has(item.event.id)){<span class="scheduler-ongoing-label">{{message('In progress')}}</span>}<span class="scheduler-event-time">{{eventTime(item.event)}}</span>@if(item.continuesAfter){<span aria-hidden="true">↓</span>}
+                </button>
+              }
+              @if(transformPlacement(day.date); as preview){
+                <div class="scheduler-transform-preview" aria-hidden="true" [style.top.px]="preview.top * settings.pixelsPerMinute" [style.height.px]="preview.height * settings.pixelsPerMinute">
+                  <strong>Proposed · {{transformDraft()!.event.title}}</strong>
+                </div>
+              }
+              @if(settings.showCurrentTime){@if(currentTime(); as clock){
+                @if(clock.date === day.date && clock.minutes >= visibleStart * 60 && clock.minutes < visibleEnd * 60){
+                  <div class="scheduler-now" [style.top.px]="(clock.minutes - axis.start) * settings.pixelsPerMinute" role="img" [attr.aria-label]="'Current time: ' + clock.label"><span>Now · {{clock.label}}</span></div>
+                }
+              }
+            }</section>
+          }
+        </div>
+      </div>
+      <div class="scheduler-overflow-controls">
+        @for(day of days(); track day.date){@if(day.overflow.length){<button type="button" [attr.aria-expanded]="overflowDate() === day.date" (click)="openOverflow(day.date,$event.currentTarget)">{{day.label}} · {{day.overflow.length}} more events</button>}}
+      </div>
+      <div class="scheduler-footer"><button type="button" [attr.aria-pressed]="businessHours()" (click)="toggleHours()">{{message(businessHours() ? 'Show full day' : 'Show business hours')}}</button></div>
+      @for(day of days(); track day.date){@if(day.outside.length){
+        <details class="scheduler-exceptions"><summary>{{day.label}} · {{day.outside.length}} events outside the time grid</summary><p>{{message('Outside visible hours or spanning a repeated daylight-saving hour. Inspect the exact event times before scheduling.')}}</p>
+          @for(event of day.outside; track event.id){<button type="button" class="scheduler-event" [class.scheduler-ongoing]="ongoingIds().has(event.id)" (click)="activateEvent(event)">@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:event,view:displayedView}" />} @else {{{event.title}}} · {{eventTime(event)}}@if(ongoingIds().has(event.id)){<span class="scheduler-ongoing-label">{{message('In progress')}}</span>}</button>}
+        </details>
+      }}
+    }
+      @if(overflowDate()){
+        <section class="scheduler-overflow-panel" role="region" [attr.aria-label]="'More events for ' + overflowDate()" (keydown.escape)="closeOverflow(); $event.stopPropagation()">
+          <button type="button" (click)="closeOverflow()">{{message('Close event list')}}</button>
+          <p>{{message('Short events and events beyond the display limits. Full dates and times are preserved.')}}</p>
+          <ul class="scheduler-events">@for(event of overflowItems().slice(overflowPage()*10,overflowPage()*10+10); track event.id){<li><button type="button" class="scheduler-event" (click)="activateEvent(event)">@if(eventTemplate; as tpl){<ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{$implicit:event,view:displayedView}" />} @else {<strong>{{event.title}}</strong>}<span>{{event.allDay ? event.start + ' to ' + event.end + ' (exclusive)' : eventTime(event)}}</span>@if(ongoingIds().has(event.id)){<span>{{message('In progress')}}</span>}</button></li>}</ul>
+          <div class="scheduler-overflow-controls"><button type="button" [disabled]="overflowPage() === 0" (click)="changeOverflowPage(-1)">{{message('Previous events')}}</button><span role="status">{{overflowPage()*10+1}}–{{overflowPage()*10+10 < overflowItems().length ? overflowPage()*10+10 : overflowItems().length}} of {{overflowItems().length}}</span><button type="button" [disabled]="(overflowPage()+1)*10 >= overflowItems().length" (click)="changeOverflowPage(1)">{{message('Next events')}}</button></div>
+        </section>
+      }
+    @if (selectionMode === 'single' && selected(); as slot) { <p class="scheduler-status" role="status">Selected {{ slot.date }} at {{ slot.time }} {{ slot.timeZone }}</p> }
+  }
+    @if(rangeAnnouncement()){<p class="scheduler-status" role="status">{{rangeAnnouncement()}}</p>}
+  <p class="scheduler-status" role="status">{{message(mutationAnnouncement())}}</p>
+  @if(transformDraft(); as draft){
+    <div class="scheduler-transform" role="group" [attr.aria-label]="message('Move or resize appointment')">
+      <p role="status">{{draft.event.title}} · {{draft.event.start}} – {{draft.event.end}}@if(draft.event.allDay){ · All day; end date is exclusive}</p>
+      <button type="button" [disabled]="mutationPending()" (click)="shiftTransformDay(-1)">{{message('Previous visible day')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="shiftTransformDay(1)">{{message('Next visible day')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(-transformStep)">{{message('Move earlier')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(transformStep)">{{message('Move later')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(-transformStep,'start')">{{message('Start earlier')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(transformStep,'start')">{{message('Start later')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(-transformStep,true)">{{message('Shorten')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="adjustTransform(transformStep,true)">{{message('Extend')}}</button>
+      @for(resource of resources; track resource.key){
+        <fieldset class="scheduler-resource-editor" [disabled]="mutationPending()"><legend>{{resource.label}}</legend>
+          @for(item of resource.items; track item.id){<label><input type="checkbox" [checked]="draft.event.resources?.[resource.key]?.includes(item.id) ?? false" (change)="setTransformResource(resource.key,item.id,$any($event.target).checked)">{{item.label}}</label>}
+          <small>Selected IDs: {{draft.event.resources?.[resource.key]?.join(', ') || 'Unassigned'}}. Unlisted IDs are preserved.</small>
+        </fieldset>
+      }
+      <button type="button" [disabled]="mutationPending()" (click)="applyTransform()">{{message('Apply change')}}</button>
+      <button type="button" [disabled]="mutationPending()" (click)="cancelTransform()">{{message('Cancel change')}}</button>
+    </div>
+  }
+</section>
+
+<dialog #eventDialog class="scheduler-event-dialog" [attr.aria-label]="previewEvent() ? 'Event details: ' + previewEvent()!.title : 'Event details'" (cancel)="$event.preventDefault(); closeEventPreview()" (close)="!eventDialog.open && closeEventPreview()">
+  @if(previewEvent(); as event){
+    <div class="scheduler-preview-header"><h2>{{event.title}}</h2><button type="button" (click)="closeEventPreview()" [attr.aria-label]="message('Close event details')">{{message('Close')}}</button></div>
+    <p>{{previewDateLabel()}}</p>
+    @if(event.recurrence){<p>Recurring occurrence · {{event.recurrence.originalStart}} · {{event.timeZone}}</p>}
+    @if(canTransform){<button type="button" (click)="startTransform(previewEvent()!)">{{message('Move or resize')}}</button>}
+    @if(editError()){<p role="alert">{{message(editError())}}</p>}
+    @if(event.description){<p class="scheduler-preview-description">{{event.description}}</p>}
+    @if(mutationHandler && editMode === 'dialog'){<div class="scheduler-overflow-controls"><button type="button" (click)="editEvent(event)">{{message('Edit')}}</button><button type="button" (click)="editEvent(event,'delete')">{{message('Delete')}}</button></div>}
+    @if(previewResourceLabels().length){<ul>@for(resource of previewResourceLabels(); track $index){<li>{{resource}}</li>}</ul>}
+  }
+</dialog>
+
+@if(editing(); as session){
+  @if(mutationHandler; as handler){<ngb-scheduler-editor [messages]="messages" [event]="session.event" [splitHandler]="seriesSplitHandler ? persistSeriesSplit : undefined" (seriesSplitCompleted)="finishSeriesSplit($event)" [creationHandler]="seriesCreationHandler ? persistSeriesCreation : undefined" [seriesIdFactory]="seriesIdFactory" (seriesCreated)="finishSeriesCreation($event)" [series]="session.series" [seriesHandler]="seriesMutationHandler ? persistSeries : undefined" (seriesCompleted)="finishSeriesEdit($event)" [timeZone]="session.event.timeZone ?? editorTimeZone" [kind]="session.kind" [handler]="persistEdit" [formFactory]="editorFormFactory" [fieldsTemplate]="editorFieldsTemplate" (completed)="finishEdit($event)" (cancelled)="finishEdit()" />}
+}

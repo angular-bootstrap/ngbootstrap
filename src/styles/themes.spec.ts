@@ -72,3 +72,14 @@ describe('saved view control theme coverage', () => {
     }
   });
 });
+
+
+describe('Scheduler draft feedback',()=>{
+  const schedulerCss:string=sass.compile(path.join(__dirname,'../scheduler/scheduler.component.scss')).css;
+  it('preserves readable original text and makes the draft pointer-transparent',()=>{
+    const original=schedulerCss.match(/\.scheduler-transform-original\s*\{([^}]+)\}/)![1];
+    expect(original).not.toContain('opacity');expect(original).toContain('dashed');
+    const preview=schedulerCss.match(/\.scheduler-transform-preview\s*\{([^}]+)\}/)![1];
+    expect(preview).toContain('pointer-events: none');expect(preview).toContain('--ngb-on-surface');expect(preview).toContain('--ngb-surface-container');
+  });
+});

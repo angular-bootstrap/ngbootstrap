@@ -16,3 +16,5 @@ Practical setup, workflow and compatibility guidance for `@angular-bootstrap/ngb
 See also the [AI controls guide](../../src/ai/README.md). Guides explain workflows and application responsibilities; public exports and source declarations define the API. Planned capabilities are not available APIs.
 
 - [Grouping display modes](grouping-display-modes.md): layouts, field picker and grouping order.
+
+- [Scheduler](scheduler.md) covers views, recurring appointments, resource scheduling and PDF export.

@@ -1,3 +1,12 @@
+# @angular-bootstrap/ngbootstrap 2.8.0
+
+- Add the standalone Angular Scheduler with day, week, month, multi-week, timeline, agenda, year and custom views.
+- Bind local or remote appointments, group by resource, configure view templates and persist edits through application-owned handlers.
+- Support timezone-aware recurrence, occurrence and series editing, keyboard navigation and optional paginated PDF agenda export.
+- Existing components retain their public APIs and Angular 21/22 peers. Applications opt into editing, PDF generation and persistence.
+
+See the [Scheduler guide](docs/guides/scheduler.md) for setup, supported recurrence rules, keyboard controls and export limits.
+
 # @angular-bootstrap/ngbootstrap 2.7.1
 
 Accessibility, keyboard behavior and package maintenance. Released November 10, 2026.
